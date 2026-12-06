@@ -1,0 +1,65 @@
+name: hostmonitor
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hostmonitor}
+      POSTGRES_USER: ${POSTGRES_USER:-hostmonitor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hostmonitor_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-hostmonitor}:${POSTGRES_PASSWORD:-hostmonitor_pass}@db:5432/${POSTGRES_DB:-hostmonitor}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-please-32chars}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      HEALTHCHECK_DEFAULT_INTERVAL: ${HEALTHCHECK_DEFAULT_INTERVAL:-30}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+    cap_add:
+      - NET_RAW          # для ICMP ping от непривилегированного пользователя
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - applogs:/app/logs
+    expose:
+      - "8000"
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+
+  nginx:
+    build:
+      context: .
+      dockerfile: deploy/nginx/Dockerfile
+      additional_contexts:
+        backend: service:backend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  applogs:

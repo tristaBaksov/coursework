@@ -1,0 +1,16 @@
+.git
+.github
+venv
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.env
+logs
+backups
+docs
+tests
+frontend/node_modules
+frontend/dist
+*.docx
+*.pdf

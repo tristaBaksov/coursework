@@ -1,0 +1,146 @@
+erDiagram
+    roles ||--o{ users : "имеет"
+    users ||--o{ user_projects : "работает на"
+    projects ||--o{ user_projects : "участники"
+    projects ||--o{ hosts : "содержит"
+    environments ||--o{ hosts : "развернуто на"
+    users |o--o{ hosts : "ответственный"
+    hosts ||--o{ incidents : "генерирует"
+    hosts ||--|| health_check_settings : "настройки"
+    hosts ||--o{ check_results : "результаты"
+    users ||--o{ notifications : "получает"
+    incidents |o--o{ notifications : "по инциденту"
+    users |o--o{ incidents : "зарегистрировал"
+    users |o--o{ audit_log : "действия"
+    users |o--o{ access_requests : "принял"
+    access_requests |o--o{ api_tokens : "токен по заявке"
+    users |o--o{ api_tokens : "сформировал"
+    users ||--o{ refresh_sessions : "сессии"
+
+    roles {
+        SMALLINT id PK
+        VARCHAR_50 name UK "admin | devops | support"
+        VARCHAR_100 title
+    }
+    users {
+        INTEGER id PK
+        VARCHAR_50 login UK
+        VARCHAR_100 email UK
+        VARCHAR_255 password_hash
+        VARCHAR_100 full_name
+        SMALLINT role_id FK
+        BOOLEAN is_blocked
+        TIMESTAMPTZ created_at
+    }
+    projects {
+        INTEGER id PK
+        VARCHAR_100 name UK
+        TEXT description
+        TIMESTAMPTZ created_at
+    }
+    user_projects {
+        INTEGER user_id PK,FK
+        INTEGER project_id PK,FK
+        TIMESTAMPTZ granted_at
+    }
+    environments {
+        SMALLINT id PK
+        VARCHAR_50 name UK "development | staging | production"
+        VARCHAR_100 title
+    }
+    hosts {
+        INTEGER id PK
+        VARCHAR_100 name "UK(project_id, name)"
+        INET ip_address
+        VARCHAR_20 type "physical | virtual | container"
+        SMALLINT cpu "1..1024"
+        INTEGER ram_gb
+        INTEGER storage_gb
+        VARCHAR_10 status "UP | DOWN | UNKNOWN"
+        INTEGER project_id FK
+        SMALLINT environment_id FK
+        INTEGER responsible_user_id FK
+        VARCHAR_100 location
+        TIMESTAMPTZ last_check_at
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ updated_at
+    }
+    incidents {
+        INTEGER id PK
+        INTEGER host_id FK "UK WHERE status='open'"
+        TEXT description
+        VARCHAR_10 status "open | closed"
+        VARCHAR_10 source "auto | manual"
+        INTEGER created_by FK
+        TIMESTAMPTZ opened_at
+        TIMESTAMPTZ closed_at
+    }
+    health_check_settings {
+        INTEGER host_id PK,FK
+        VARCHAR_10 method "icmp | http | tcp"
+        INTEGER interval_seconds "10..86400"
+        INTEGER timeout_seconds "1..60"
+        INTEGER port "1..65535"
+        VARCHAR_500 http_url
+        BOOLEAN enabled
+    }
+    check_results {
+        BIGINT id PK
+        INTEGER host_id FK
+        VARCHAR_10 status "UP | DOWN"
+        VARCHAR_10 method
+        NUMERIC response_ms
+        TEXT error_text
+        TIMESTAMPTZ checked_at
+    }
+    notifications {
+        BIGINT id PK
+        INTEGER user_id FK
+        INTEGER incident_id FK
+        VARCHAR_30 kind "incident_opened | incident_closed | info"
+        TEXT message
+        BOOLEAN is_read
+        TIMESTAMPTZ created_at
+    }
+    audit_log {
+        BIGINT id PK
+        INTEGER user_id FK
+        VARCHAR_50 action
+        VARCHAR_50 entity
+        BIGINT entity_id
+        JSONB details
+        INET ip_address
+        TIMESTAMPTZ created_at
+    }
+    access_requests {
+        INTEGER id PK
+        VARCHAR_100 author
+        VARCHAR_100 contact_email
+        TEXT description
+        VARCHAR_20 status
+        INTEGER accepted_by FK
+        TIMESTAMPTZ created_at
+    }
+    api_tokens {
+        INTEGER id PK
+        INTEGER request_id FK
+        INTEGER created_by FK
+        CHAR_64 token_hash UK
+        VARCHAR_12 token_prefix
+        VARCHAR_20 status "issued | sent_to_admin | active | revoked"
+        INTEGER received_by FK
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ sent_at
+        TIMESTAMPTZ expires_at
+    }
+    refresh_sessions {
+        UUID jti PK
+        INTEGER user_id FK
+        TIMESTAMPTZ expires_at
+        BOOLEAN revoked
+        TIMESTAMPTZ created_at
+    }
+    schema_migrations {
+        VARCHAR_100 version PK
+        TIMESTAMPTZ applied_at
+    }
