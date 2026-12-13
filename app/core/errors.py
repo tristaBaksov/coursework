@@ -52,14 +52,16 @@ FIELD_NAMES = {
 }
 
 
-def _validation_message(exc: RequestValidationError) -> str:
+def _validation_message(exc: RequestValidationError, lang: str = "ru") -> str:
+    from app.core.i18n import FIELD_NAMES_EN, tr
+    names = FIELD_NAMES_EN if lang == "en" else FIELD_NAMES
     parts = []
     for err in exc.errors()[:5]:
         loc = [str(x) for x in err.get("loc", []) if x not in ("body", "query", "path")]
-        field = FIELD_NAMES.get(loc[-1], loc[-1]) if loc else "Запрос"
-        msg = err.get("msg", "").removeprefix("Value error, ")
+        field = names.get(loc[-1], loc[-1]) if loc else tr("Запрос", lang)
+        msg = tr(err.get("msg", "").removeprefix("Value error, "), lang)
         parts.append(f"{field}: {msg}")
-    return "; ".join(parts) or "Некорректные данные запроса"
+    return "; ".join(parts) or tr("Некорректные данные запроса", lang)
 
 
 def register_error_handlers(app: FastAPI) -> None:
@@ -68,8 +70,10 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
     @app.exception_handler(RequestValidationError)
-    async def validation_error(_: Request, exc: RequestValidationError):
-        return JSONResponse({"detail": _validation_message(exc)}, status_code=422)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        from app.core.i18n import negotiate_lang
+        lang = negotiate_lang(request.headers.get("accept-language"))
+        return JSONResponse({"detail": _validation_message(exc, lang)}, status_code=422)
 
     @app.exception_handler(asyncpg.UniqueViolationError)
     async def unique_error(_: Request, exc: asyncpg.UniqueViolationError):

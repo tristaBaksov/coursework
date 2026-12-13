@@ -1,3 +1,5 @@
+import { getLang, t } from '../i18n'
+
 const ACCESS_KEY = 'hm_access'
 const REFRESH_KEY = 'hm_refresh'
 
@@ -42,7 +44,7 @@ async function refreshTokens() {
   if (!refreshing) {
     refreshing = fetch('/api/auth/refresh', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': getLang() },
       body: JSON.stringify({ refresh_token: tokens.refresh }),
     })
       .then(async (r) => {
@@ -72,11 +74,11 @@ async function parseError(res) {
     const body = await res.json()
     detail = typeof body.detail === 'string' ? body.detail : null
   } catch { /* тело не JSON */ }
-  return new ApiError(res.status, detail || STATUS_MESSAGES[res.status] || `Ошибка ${res.status}`)
+  return new ApiError(res.status, detail || t(STATUS_MESSAGES[res.status]) || t('Ошибка {status}', { status: res.status }))
 }
 
 export async function request(method, url, { body, params, raw = false, retry = true, form } = {}) {
-  const headers = {}
+  const headers = { 'Accept-Language': getLang() }
   if (tokens.access) headers.Authorization = `Bearer ${tokens.access}`
   let payload
   if (form) payload = form
@@ -88,7 +90,7 @@ export async function request(method, url, { body, params, raw = false, retry = 
   try {
     res = await fetch(url + toQuery(params), { method, headers, body: payload })
   } catch {
-    throw new ApiError(0, STATUS_MESSAGES[0])
+    throw new ApiError(0, t(STATUS_MESSAGES[0]))
   }
   if (res.status === 401 && retry && tokens.refresh && !url.includes('/auth/')) {
     if (await refreshTokens()) return request(method, url, { body, params, raw, retry: false, form })

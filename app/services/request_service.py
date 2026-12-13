@@ -8,6 +8,13 @@ from app.repositories import notifications_repo, requests_repo
 from app.services import audit_service, notification_service
 from app.services.common import row_dict, rows_list
 
+# Ручные переводы статуса заявки; closed и rejected — терминальные (переходов из них нет)
+REQUEST_TRANSITIONS = {
+    "new": {"closed", "rejected"},
+    "token_issued": {"closed"},
+    "sent_to_admin": {"closed"},
+}
+
 
 async def create_request(conn: Connection, user: CurrentUser, data: dict, ip: str | None) -> dict:
     async with conn.transaction():
@@ -23,11 +30,16 @@ async def list_requests(conn: Connection, status: str | None) -> list[dict]:
 
 async def set_request_status(conn: Connection, user: CurrentUser, request_id: int, status: str,
                              ip: str | None) -> dict:
-    if await requests_repo.get_request(conn, request_id) is None:
+    request = await requests_repo.get_request(conn, request_id)
+    if request is None:
         raise NotFound("Заявка не найдена")
+    if status not in REQUEST_TRANSITIONS.get(request["status"], set()):
+        raise Conflict(f"Заявку в статусе «{request['status']}» нельзя перевести в «{status}»")
     async with conn.transaction():
         await requests_repo.set_request_status(conn, request_id, status)
-        await audit_service.log(conn, user.id, "set_status", "request", request_id, {"status": status}, ip)
+        revoked = await requests_repo.revoke_pending_tokens(conn, request_id)
+        await audit_service.log(conn, user.id, "set_status", "request", request_id,
+                                {"status": status, "revoked_tokens": revoked}, ip)
     return row_dict(await requests_repo.get_request(conn, request_id))
 
 
@@ -39,9 +51,12 @@ async def issue_token(conn: Connection, user: CurrentUser, request_id: int, ip: 
         raise Conflict("По заявке в этом статусе нельзя сформировать токен")
     token, token_hash, prefix = generate_api_token()
     async with conn.transaction():
+        # перевыпуск отзывает прежний токен заявки: действующим остаётся только последний
+        revoked = await requests_repo.revoke_pending_tokens(conn, request_id)
         token_id = await requests_repo.insert_token(conn, request_id, user.id, token_hash, prefix)
         await requests_repo.set_request_status(conn, request_id, "token_issued")
-        await audit_service.log(conn, user.id, "issue", "token", token_id, {"request_id": request_id}, ip)
+        await audit_service.log(conn, user.id, "issue", "token", token_id,
+                                {"request_id": request_id, "revoked_tokens": revoked}, ip)
     saved = await requests_repo.get_token(conn, token_id)
     return {"id": token_id, "token": token, "token_prefix": prefix, "expires_at": saved["expires_at"]}
 

@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import Icon from '../components/Icon'
 import { Empty, ErrorBox, METHOD_TEXT, Pagination, Spinner, StatusBadge, fmtDate, fmtMs, useToast } from '../components/ui'
 import { useApi } from '../hooks/useApi'
+import { t } from '../i18n'
 
 const LIMIT = 50
 const toIso = (local) => (local ? new Date(local).toISOString() : undefined)
@@ -33,7 +34,7 @@ export default function Checks() {
   return (
     <>
       <div className="page-head">
-        <div><h1>История проверок</h1><p>Результаты Health Check: статус, время отклика и ошибки.</p></div>
+        <div><h1>{t('История проверок')}</h1><p>{t('Результаты Health Check: статус, время отклика и ошибки.')}</p></div>
         <div className="actions">
           <button className="btn" onClick={() => exportFile('csv')}><Icon name="download" />CSV</button>
           <button className="btn" onClick={() => exportFile('xlsx')}><Icon name="download" />XLSX</button>
@@ -42,24 +43,24 @@ export default function Checks() {
       <div className="card">
         <div className="toolbar">
           <select className="input" value={params.get('project_id') || ''} onChange={(e) => setParam('project_id', e.target.value)}>
-            <option value="">Все проекты</option>
+            <option value="">{t('Все проекты')}</option>
             {(projects.data || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <select className="input" value={params.get('status') || ''} onChange={(e) => setParam('status', e.target.value)}>
-            <option value="">Любой результат</option><option value="UP">доступен</option><option value="DOWN">недоступен</option>
+            <option value="">{t('Любой результат')}</option><option value="UP">{t('доступен')}</option><option value="DOWN">{t('недоступен')}</option>
           </select>
-          <label className="small muted">с</label>
+          <label className="small muted">{t('с')}</label>
           <input type="datetime-local" className="input" value={params.get('from') || ''} onChange={(e) => setParam('from', e.target.value)} />
-          <label className="small muted">по</label>
+          <label className="small muted">{t('по')}</label>
           <input type="datetime-local" className="input" value={params.get('to') || ''} onChange={(e) => setParam('to', e.target.value)} />
-          {params.get('host_id') && <span className="tag accent">хост #{params.get('host_id')} <button className="btn btn-ghost btn-sm" onClick={() => setParam('host_id', '')}>×</button></span>}
-          {params.toString() && <button className="btn btn-ghost" onClick={() => setParams({})}>Сбросить</button>}
+          {params.get('host_id') && <span className="tag accent">{t('хост #{id}', { id: params.get('host_id') })} <button className="btn btn-ghost btn-sm" onClick={() => setParam('host_id', '')}>×</button></span>}
+          {params.toString() && <button className="btn btn-ghost" onClick={() => setParams({})}>{t('Сбросить')}</button>}
         </div>
         <ErrorBox error={error} onRetry={reload} />
-        {loading && !data ? <Spinner /> : !data?.items?.length ? <Empty icon="history" title="Проверок не найдено" /> : (
+        {loading && !data ? <Spinner /> : !data?.items?.length ? <Empty icon="history" title={t('Проверок не найдено')} /> : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Время</th><th>Хост</th><th>Проект</th><th>Метод</th><th>Результат</th><th>Отклик</th><th>Ошибка</th></tr></thead>
+              <thead><tr><th>{t('Время')}</th><th>{t('Хост')}</th><th>{t('Проект')}</th><th>{t('Метод')}</th><th>{t('Результат')}</th><th>{t('Отклик')}</th><th>{t('Ошибка')}</th></tr></thead>
               <tbody>
                 {data.items.map((c) => (
                   <tr key={c.id}>

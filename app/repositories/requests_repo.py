@@ -56,6 +56,15 @@ async def get_token(conn: Connection, token_id: int) -> Record | None:
     return await conn.fetchrow("SELECT * FROM api_tokens WHERE id = $1", token_id)
 
 
+async def revoke_pending_tokens(conn: Connection, request_id: int) -> int:
+    """Отзывает ещё не активированные токены заявки (перевыпуск или закрытие заявки)."""
+    result = await conn.execute(
+        "UPDATE api_tokens SET status = 'revoked' WHERE request_id = $1 AND status IN ('issued', 'sent_to_admin')",
+        request_id,
+    )
+    return int(result.split()[-1])
+
+
 async def list_tokens(conn: Connection, status: str | None) -> list[Record]:
     return await conn.fetch(TOKEN_LIST_SQL, status)
 

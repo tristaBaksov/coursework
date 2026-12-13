@@ -3,6 +3,7 @@ import Icon from '../components/Icon'
 import { Empty, EnvTag, ErrorBox, Spinner, fmtAgo } from '../components/ui'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
+import { t } from '../i18n'
 
 function Stat({ icon, tone, value, label, to }) {
   const navigate = useNavigate()
@@ -32,22 +33,22 @@ export default function Dashboard() {
     <>
       <div className="page-head">
         <div>
-          <h1>Добрый день, {user.full_name.split(' ')[1] || user.full_name}</h1>
-          <p>Состояние инфраструктуры обновляется автоматически каждые 10 секунд.</p>
+          <h1>{t('Добрый день, {name}', { name: user.full_name.split(' ')[1] || user.full_name })}</h1>
+          <p>{t('Состояние инфраструктуры обновляется автоматически каждые 10 секунд.')}</p>
         </div>
-        <Link className="btn" to="/statuses"><Icon name="activity" />Текущие статусы</Link>
+        <Link className="btn" to="/statuses"><Icon name="activity" />{t('Текущие статусы')}</Link>
       </div>
       <ErrorBox error={error} onRetry={reload} />
       <div className="grid grid-4" style={{ marginBottom: 16 }}>
-        <Stat icon="check" tone="up" value={h.up} label="Хостов доступно (UP)" to="/hosts?status=UP" />
-        <Stat icon="x" tone="down" value={h.down} label="Недоступно (DOWN)" to="/hosts?status=DOWN" />
-        <Stat icon="question" tone="unknown" value={h.unknown} label="Статус неизвестен" to="/hosts?status=UNKNOWN" />
-        <Stat icon="alert" tone="warn" value={data?.open_incidents} label="Открытых инцидентов" to="/incidents?status=open" />
+        <Stat icon="check" tone="up" value={h.up} label={t('Хостов доступно (UP)')} to="/hosts?status=UP" />
+        <Stat icon="x" tone="down" value={h.down} label={t('Недоступно (DOWN)')} to="/hosts?status=DOWN" />
+        <Stat icon="question" tone="unknown" value={h.unknown} label={t('Статус неизвестен')} to="/hosts?status=UNKNOWN" />
+        <Stat icon="alert" tone="warn" value={data?.open_incidents} label={t('Открытых инцидентов')} to="/incidents?status=open" />
       </div>
       <div className="split">
         <div className="stack">
           <div className="card">
-            <div className="card-head"><h2>Недоступные хосты</h2><Link to="/hosts?status=DOWN" className="small">Все</Link></div>
+            <div className="card-head"><h2>{t('Недоступные хосты')}</h2><Link to="/hosts?status=DOWN" className="small">{t('Все')}</Link></div>
             {down.data?.items?.length ? (
               <div className="table-wrap"><table className="table"><tbody>
                 {down.data.items.map((x) => (
@@ -56,15 +57,15 @@ export default function Dashboard() {
                     <td>{x.project_name}</td>
                     <td><EnvTag name={x.environment_name} /></td>
                     <td className="small muted">{x.last_error || '—'}</td>
-                    <td className="small nowrap">{x.open_incident_id ? <Link to={`/incidents/${x.open_incident_id}`}>инцидент #{x.open_incident_id}</Link> : ''}</td>
+                    <td className="small nowrap">{x.open_incident_id ? <Link to={`/incidents/${x.open_incident_id}`}>{t('инцидент #{id}', { id: x.open_incident_id })}</Link> : ''}</td>
                   </tr>
                 ))}
               </tbody></table></div>
-            ) : <Empty icon="check" title="Все контролируемые хосты доступны" />}
+            ) : <Empty icon="check" title={t('Все контролируемые хосты доступны')} />}
           </div>
           <div className="card card-pad">
-            <h2 style={{ marginBottom: 14 }}>Хосты по проектам</h2>
-            {Object.keys(byProject).length === 0 && <Empty title="Нет доступных проектов" />}
+            <h2 style={{ marginBottom: 14 }}>{t('Хосты по проектам')}</h2>
+            {Object.keys(byProject).length === 0 && <Empty title={t('Нет доступных проектов')} />}
             {Object.entries(byProject).map(([name, p]) => (
               <div className="bar-row" key={name}>
                 <span className="nowrap" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
@@ -79,7 +80,7 @@ export default function Dashboard() {
           </div>
         </div>
         <div className="card">
-          <div className="card-head"><h2>Последние события</h2><Link to="/incidents" className="small">Инциденты</Link></div>
+          <div className="card-head"><h2>{t('Последние события')}</h2><Link to="/incidents" className="small">{t('Инциденты')}</Link></div>
           <div className="card-pad" style={{ paddingTop: 6 }}>
             {data?.events?.length ? (
               <ul className="timeline">
@@ -88,13 +89,13 @@ export default function Dashboard() {
                     <span className={`dot ${e.status}`} />
                     <div>
                       <Link to={`/incidents/${e.id}`}><b>{e.host_name}</b></Link>{' '}
-                      <span className="muted">{e.status === 'open' ? 'стал недоступен' : 'инцидент закрыт'}</span>
+                      <span className="muted">{e.status === 'open' ? t('стал недоступен') : t('инцидент закрыт')}</span>
                       <div className="small faint">{fmtAgo(e.at)}</div>
                     </div>
                   </li>
                 ))}
               </ul>
-            ) : <Empty title="Событий пока нет" />}
+            ) : <Empty title={t('Событий пока нет')} />}
           </div>
         </div>
       </div>

@@ -1,4 +1,6 @@
-"""Отправка email. Без SMTP_HOST работает демо-режим: письма пишутся в лог и файл."""
+"""Отправка email. Без SMTP_HOST — демо-режим (письма в лог и файл).
+Адреса-заглушки (например, *@hostmonitor.local из демо-данных) всегда только в лог,
+реальные адреса из профилей пользователей отправляются через SMTP."""
 import asyncio
 import logging
 import smtplib
@@ -9,6 +11,15 @@ from pathlib import Path
 from app.core.config import BASE_DIR, get_settings
 
 log = logging.getLogger("hostmonitor.mail")
+
+# Адреса-заглушки (демо-данные и зарезервированные домены RFC 2606/6761): письма им только в лог
+STUB_DOMAINS = {"hostmonitor.local", "example.local", "example.com", "example.org", "example.net"}
+STUB_SUFFIXES = (".local", ".invalid", ".test", ".example", ".localhost")
+
+
+def is_stub_email(address: str) -> bool:
+    domain = address.rsplit("@", 1)[-1].lower()
+    return domain in STUB_DOMAINS or domain.endswith(STUB_SUFFIXES)
 
 
 def _demo_write(to: list[str], subject: str, body: str) -> None:
@@ -39,15 +50,22 @@ def send_sync(to: list[str], subject: str, body: str) -> None:
     to = sorted({addr for addr in to if addr})
     if not to:
         return
+    stub = [addr for addr in to if is_stub_email(addr)]
+    real = [addr for addr in to if not is_stub_email(addr)]
+    if stub:
+        _demo_write(stub, subject, body)
+    if not real:
+        return
     if not get_settings().smtp_enabled:
-        _demo_write(to, subject, body)
+        _demo_write(real, subject, body)
         return
     try:
-        _smtp_send(to, subject, body)
+        _smtp_send(real, subject, body)
+        log.info("Письмо отправлено через SMTP: кому=%s тема=%s", ", ".join(real), subject)
     except (OSError, smtplib.SMTPException) as exc:
         # почта не должна ломать мониторинг: фиксируем ошибку и сохраняем письмо в демо-лог
         log.warning("Не удалось отправить письмо через SMTP: %s", exc)
-        _demo_write(to, subject, body)
+        _demo_write(real, subject, body)
 
 
 async def send(to: list[str], subject: str, body: str) -> None:

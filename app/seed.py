@@ -42,7 +42,7 @@ MEMBERS = {
 HOSTS = [
     ("web-prod-01", "127.0.0.1", "virtual", 4, 8, 120, "Сайт компании", "production", "devops1", "DC-Минск, стойка A1", "icmp", None, None, True, "good"),
     ("web-prod-02", "192.0.2.10", "virtual", 4, 8, 120, "Сайт компании", "production", "devops1", "DC-Минск, стойка A1", "icmp", None, None, True, "down"),
-    ("web-stage-01", "127.0.0.1", "virtual", 2, 4, 60, "Сайт компании", "staging", "devops1", "DC-Минск, стойка B2", "http", 8000, "http://127.0.0.1:8000/health", True, "flaky"),
+    ("web-stage-01", "127.0.0.1", "virtual", 2, 4, 60, "Сайт компании", "staging", "devops1", "DC-Минск, стойка B2", "http", 8000, "http://127.0.0.1:8000/demo/probe", True, "flaky"),
     ("web-dev-01", "127.0.0.1", "container", 1, 2, 20, "Сайт компании", "development", "devops1", "k8s-dev / ns web", "tcp", 8000, None, True, "good"),
     ("db-prod-01", "192.0.2.20", "physical", 32, 128, 4000, "Сайт компании", "production", "devops1", "DC-Минск, стойка A3", "tcp", 5432, None, True, "down"),
     ("api-prod-01", "127.0.0.1", "virtual", 8, 16, 200, "Мобильное приложение", "production", "devops1", "Облако, зона by-1", "icmp", None, None, True, "good"),

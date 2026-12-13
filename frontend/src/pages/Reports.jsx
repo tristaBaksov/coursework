@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import Icon from '../components/Icon'
 import { Empty, EnvTag, ErrorBox, Spinner, fmtDuration, fmtMs, useToast } from '../components/ui'
 import { useApi } from '../hooks/useApi'
+import { getLang, t } from '../i18n'
 
 const pad = (n) => String(n).padStart(2, '0')
 const localInput = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
@@ -28,33 +29,33 @@ export default function Reports() {
   return (
     <>
       <div className="page-head">
-        <div><h1>Отчёт по доступности</h1><p>Uptime, количество и длительность инцидентов, распределение хостов. Агрегаты рассчитываются в PostgreSQL.</p></div>
+        <div><h1>{t('Отчёт по доступности')}</h1><p>{t('Uptime, количество и длительность инцидентов, распределение хостов. Агрегаты рассчитываются в PostgreSQL.')}</p></div>
         <div className="actions">
           <button className="btn" onClick={() => download('csv')}><Icon name="download" />CSV</button>
-          <button className="btn btn-primary" onClick={() => download('xlsx')}><Icon name="download" />Скачать XLSX</button>
+          <button className="btn btn-primary" onClick={() => download('xlsx')}><Icon name="download" />{t('Скачать XLSX')}</button>
         </div>
       </div>
       <div className="card toolbar" style={{ marginBottom: 16, borderBottom: '1px solid var(--border)' }}>
-        <span className="small muted">Период:</span>
+        <span className="small muted">{t('Период:')}</span>
         <input type="datetime-local" className="input" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
         <span className="small muted">—</span>
         <input type="datetime-local" className="input" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
-        {PRESETS.map(([t, d]) => <button key={d} className="btn btn-sm" onClick={() => preset(d)}>{t}</button>)}
+        {PRESETS.map(([label, d]) => <button key={d} className="btn btn-sm" onClick={() => preset(d)}>{t(label)}</button>)}
       </div>
       <ErrorBox error={error} onRetry={reload} />
       {loading && !data ? <Spinner /> : data && (
         <>
           <div className="grid grid-4" style={{ marginBottom: 16 }}>
-            <div className="card stat"><div className="stat-icon tone-up"><Icon name="activity" /></div><div><div className="value" style={{ color: uptimeColor(s.uptime_pct) }}>{s.uptime_pct ?? '—'}%</div><div className="label">Средний uptime</div></div></div>
-            <div className="card stat"><div className="stat-icon tone-accent"><Icon name="history" /></div><div><div className="value">{s.checks_total ?? 0}</div><div className="label">Проверок за период</div></div></div>
-            <div className="card stat"><div className="stat-icon tone-down"><Icon name="alert" /></div><div><div className="value">{s.incidents_total ?? 0}</div><div className="label">Инцидентов</div></div></div>
-            <div className="card stat"><div className="stat-icon tone-warn"><Icon name="x" /></div><div><div className="value" style={{ fontSize: 22 }}>{fmtDuration(s.downtime_seconds)}</div><div className="label">Суммарный простой</div></div></div>
+            <div className="card stat"><div className="stat-icon tone-up"><Icon name="activity" /></div><div><div className="value" style={{ color: uptimeColor(s.uptime_pct) }}>{s.uptime_pct ?? '—'}%</div><div className="label">{t('Средний uptime')}</div></div></div>
+            <div className="card stat"><div className="stat-icon tone-accent"><Icon name="history" /></div><div><div className="value">{s.checks_total ?? 0}</div><div className="label">{t('Проверок за период')}</div></div></div>
+            <div className="card stat"><div className="stat-icon tone-down"><Icon name="alert" /></div><div><div className="value">{s.incidents_total ?? 0}</div><div className="label">{t('Инцидентов')}</div></div></div>
+            <div className="card stat"><div className="stat-icon tone-warn"><Icon name="x" /></div><div><div className="value" style={{ fontSize: 22 }}>{fmtDuration(s.downtime_seconds)}</div><div className="label">{t('Суммарный простой')}</div></div></div>
           </div>
           <div className="card" style={{ marginBottom: 16 }}>
-            <div className="card-head"><h2>Доступность хостов</h2></div>
-            {!data.hosts.length ? <Empty title="Нет хостов" /> : (
+            <div className="card-head"><h2>{t('Доступность хостов')}</h2></div>
+            {!data.hosts.length ? <Empty title={t('Нет хостов')} /> : (
               <div className="table-wrap"><table className="table">
-                <thead><tr><th>Хост</th><th>Проект</th><th>Окружение</th><th>Uptime</th><th>Проверок</th><th>Ср. отклик</th><th>Инцидентов</th><th>Простой</th></tr></thead>
+                <thead><tr><th>{t('Хост')}</th><th>{t('Проект')}</th><th>{t('Окружение')}</th><th>Uptime</th><th>{t('Проверок')}</th><th>{t('Ср. отклик')}</th><th>{t('Инцидентов')}</th><th>{t('Простой')}</th></tr></thead>
                 <tbody>
                   {data.hosts.map((h) => (
                     <tr key={h.host_id}>
@@ -79,11 +80,11 @@ export default function Reports() {
           </div>
           <div className="grid grid-2">
             <div className="card">
-              <div className="card-head"><h2>Uptime по дням</h2></div>
+              <div className="card-head"><h2>{t('Uptime по дням')}</h2></div>
               <div className="card-pad">
-                {!data.daily.length ? <Empty title="Нет проверок за период" /> : data.daily.map((d) => (
+                {!data.daily.length ? <Empty title={t('Нет проверок за период')} /> : data.daily.map((d) => (
                   <div className="bar-row" key={d.day}>
-                    <span>{new Date(d.day).toLocaleDateString('ru-RU')}</span>
+                    <span>{new Date(d.day).toLocaleDateString(getLang() === 'en' ? 'en-GB' : 'ru-RU')}</span>
                     <div className="bar"><span style={{ width: `${d.uptime_pct}%`, background: uptimeColor(d.uptime_pct) }} /></div>
                     <span className="right">{d.uptime_pct}%</span>
                   </div>
@@ -91,15 +92,15 @@ export default function Reports() {
               </div>
             </div>
             <div className="card">
-              <div className="card-head"><h2>Распределение по проектам и окружениям</h2></div>
+              <div className="card-head"><h2>{t('Распределение по проектам и окружениям')}</h2></div>
               <div className="table-wrap"><table className="table">
-                <thead><tr><th>Проект</th><th>Окружение</th><th>Хостов</th><th>UP / DOWN / ?</th><th>CPU / RAM</th></tr></thead>
+                <thead><tr><th>{t('Проект')}</th><th>{t('Окружение')}</th><th>{t('Хостов')}</th><th>UP / DOWN / ?</th><th>CPU / RAM</th></tr></thead>
                 <tbody>
                   {data.distribution.filter((d) => d.hosts_total > 0).map((d, i) => (
                     <tr key={i}>
                       <td className="small">{d.project_name}</td><td><EnvTag name={d.environment_name} /></td><td>{d.hosts_total}</td>
                       <td className="small"><span style={{ color: 'var(--up)' }}>{d.hosts_up}</span> / <span style={{ color: 'var(--down)' }}>{d.hosts_down}</span> / {d.hosts_unknown}</td>
-                      <td className="small nowrap">{d.cpu_total} ядер · {d.ram_gb_total} ГБ</td>
+                      <td className="small nowrap">{d.cpu_total} {t('ядер')} · {d.ram_gb_total} {t('ГБ')}</td>
                     </tr>
                   ))}
                 </tbody>

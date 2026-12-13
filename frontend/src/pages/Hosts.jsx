@@ -8,6 +8,7 @@ import {
 } from '../components/ui'
 import { useApi, useDebounced } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
+import { t } from '../i18n'
 
 const LIMIT = 25
 const COLUMNS = [
@@ -30,18 +31,17 @@ function ImportDialog({ onClose, onDone }) {
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
   return (
-    <Modal title="Импорт хостов из CSV" onClose={onClose} wide footer={
+    <Modal title={t('Импорт хостов из CSV')} onClose={onClose} wide footer={
       <>
-        <button className="btn" onClick={() => api.download('/api/hosts/import/template')}><Icon name="download" />Шаблон CSV</button>
+        <button className="btn" onClick={() => api.download('/api/hosts/import/template')}><Icon name="download" />{t('Шаблон CSV')}</button>
         <span style={{ flex: 1 }} />
-        <button className="btn" disabled={!file || busy} onClick={() => run(true)}>Проверить</button>
-        <button className="btn btn-primary" disabled={!file || busy} onClick={() => run(false)}>Импортировать</button>
+        <button className="btn" disabled={!file || busy} onClick={() => run(true)}>{t('Проверить')}</button>
+        <button className="btn btn-primary" disabled={!file || busy} onClick={() => run(false)}>{t('Импортировать')}</button>
       </>
     }>
       <p className="muted" style={{ marginTop: 0 }}>
-        Колонки: <code>name;ip_address;type;cpu;ram_gb;storage_gb;project;environment</code> и необязательные
-        {' '}<code>location;check_method;port;http_url</code>. Разделитель «;» или «,», кодировка UTF-8 или Windows-1251.
-        Файл импортируется целиком в одной транзакции: при ошибках в любой строке ничего не записывается.
+        {t('Колонки:')} <code>name;ip_address;type;cpu;ram_gb;storage_gb;project;environment</code> {t('и необязательные')}
+        {' '}<code>location;check_method;port;http_url</code>{t('. Разделитель «;» или «,», кодировка UTF-8 или Windows-1251. Файл импортируется целиком в одной транзакции: при ошибках в любой строке ничего не записывается.')}
       </p>
       <input type="file" accept=".csv,text/csv" className="input" style={{ paddingTop: 6 }}
         onChange={(e) => { setFile(e.target.files[0]); setResult(null) }} />
@@ -49,12 +49,12 @@ function ImportDialog({ onClose, onDone }) {
       {result && (
         <div className="stack" style={{ marginTop: 10 }}>
           <div className={`alert ${result.errors.length ? 'alert-warn' : 'alert-ok'}`}>
-            Строк: {result.total}, корректных: {result.valid}, ошибок: {result.errors.length}.{' '}
-            {result.dry_run ? 'Проверка без записи.' : `Добавлено хостов: ${result.created}.`}
+            {t('Строк: {total}, корректных: {valid}, ошибок: {errors}.', { total: result.total, valid: result.valid, errors: result.errors.length })}{' '}
+            {result.dry_run ? t('Проверка без записи.') : t('Добавлено хостов: {n}.', { n: result.created })}
           </div>
           {result.errors.length > 0 && (
             <div className="table-wrap card"><table className="table">
-              <thead><tr><th>Строка</th><th>Ошибка</th></tr></thead>
+              <thead><tr><th>{t('Строка')}</th><th>{t('Ошибка')}</th></tr></thead>
               <tbody>{result.errors.map((e) => <tr key={e.line}><td>{e.line}</td><td>{e.error}</td></tr>)}</tbody>
             </table></div>
           )}
@@ -67,10 +67,10 @@ function ImportDialog({ onClose, onDone }) {
 function BulkEnvDialog({ ids, environments, onClose, onDone }) {
   const [env, setEnv] = useState(environments[0]?.id || '')
   return (
-    <ConfirmDialog title="Перенос хостов в окружение" danger={false} confirmText="Перенести"
+    <ConfirmDialog title={t('Перенос хостов в окружение')} danger={false} confirmText={t('Перенести')}
       text={
         <>
-          Выбрано хостов: {ids.length}. Операция выполняется в одной транзакции.
+          {t('Выбрано хостов: {n}. Операция выполняется в одной транзакции.', { n: ids.length })}
           <select className="input" style={{ marginTop: 12 }} value={env} onChange={(e) => setEnv(Number(e.target.value))}>
             {environments.map((e) => <option key={e.id} value={e.id}>{e.name} — {e.title}</option>)}
           </select>
@@ -79,7 +79,7 @@ function BulkEnvDialog({ ids, environments, onClose, onDone }) {
       onClose={onClose}
       onConfirm={async () => {
         const r = await api.post('/api/hosts/bulk/environment', { host_ids: ids, environment_id: Number(env) })
-        onDone(`Перенесено хостов: ${r.updated}`)
+        onDone(t('Перенесено хостов: {n}', { n: r.updated }))
       }} />
   )
 }
@@ -136,7 +136,7 @@ export default function Hosts() {
     try {
       const r = await api.post('/api/hosts/check-all')
       const down = r.results.filter((x) => x.status !== 'UP').length
-      toast(`Проверено хостов: ${r.checked}, недоступно: ${down}`)
+      toast(t('Проверено хостов: {n}, недоступно: {down}', { n: r.checked, down }))
       reload(true)
     } catch (e) { toast(e.message, 'error') } finally { setChecking(false) }
   }
@@ -144,69 +144,69 @@ export default function Hosts() {
   return (
     <>
       <div className="page-head">
-        <div><h1>Серверы и хосты</h1><p>Поиск по имени или IP, фильтры по проекту, окружению и статусу.</p></div>
+        <div><h1>{t('Серверы и хосты')}</h1><p>{t('Поиск по имени или IP, фильтры по проекту, окружению и статусу.')}</p></div>
         <div className="actions">
-          {editor && <button className="btn" onClick={checkAll} disabled={checking}><Icon name="refresh" />{checking ? 'Проверка…' : 'Проверить все'}</button>}
+          {editor && <button className="btn" onClick={checkAll} disabled={checking}><Icon name="refresh" />{checking ? t('Проверка…') : t('Проверить все')}</button>}
           <button className="btn" onClick={() => api.download('/api/hosts/export', { ...exportParams, fmt: 'csv' }).catch((e) => toast(e.message, 'error'))}><Icon name="download" />CSV</button>
           <button className="btn" onClick={() => api.download('/api/hosts/export', { ...exportParams, fmt: 'xlsx' }).catch((e) => toast(e.message, 'error'))}><Icon name="download" />XLSX</button>
-          {editor && <button className="btn" onClick={() => setDialog('import')}><Icon name="upload" />Импорт CSV</button>}
-          {editor && <Link className="btn btn-primary" to="/hosts/new"><Icon name="plus" />Добавить хост</Link>}
+          {editor && <button className="btn" onClick={() => setDialog('import')}><Icon name="upload" />{t('Импорт CSV')}</button>}
+          {editor && <Link className="btn btn-primary" to="/hosts/new"><Icon name="plus" />{t('Добавить хост')}</Link>}
         </div>
       </div>
       <div className="card">
         <div className="toolbar">
           <div className="search">
             <Icon name="search" />
-            <input className="input" placeholder="Имя хоста или IP-адрес…" value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100} />
+            <input className="input" placeholder={t('Имя хоста или IP-адрес…')} value={search} onChange={(e) => setSearch(e.target.value)} maxLength={100} />
           </div>
           <select className="input" value={params.get('project_id') || ''} onChange={(e) => setParam('project_id', e.target.value)}>
-            <option value="">Все проекты</option>
+            <option value="">{t('Все проекты')}</option>
             {(projects.data || []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <select className="input" value={params.get('environment_id') || ''} onChange={(e) => setParam('environment_id', e.target.value)}>
-            <option value="">Все окружения</option>
+            <option value="">{t('Все окружения')}</option>
             {(envs.data || []).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </select>
           <select className="input" value={params.get('status') || ''} onChange={(e) => setParam('status', e.target.value)}>
-            <option value="">Любой статус</option>
-            <option value="UP">доступен</option><option value="DOWN">недоступен</option><option value="UNKNOWN">неизвестно</option>
+            <option value="">{t('Любой статус')}</option>
+            <option value="UP">{t('доступен')}</option><option value="DOWN">{t('недоступен')}</option><option value="UNKNOWN">{t('неизвестно')}</option>
           </select>
-          {(params.toString() || search) && <button className="btn btn-ghost" onClick={() => { setSearch(''); setParams({}) }}>Сбросить</button>}
+          {(params.toString() || search) && <button className="btn btn-ghost" onClick={() => { setSearch(''); setParams({}) }}>{t('Сбросить')}</button>}
         </div>
         {editor && selected.length > 0 && (
           <div className="toolbar" style={{ background: 'var(--accent-soft)' }}>
-            <b>Выбрано: {selected.length}</b>
-            <button className="btn btn-sm" onClick={() => setDialog('env')}><Icon name="layers" />Сменить окружение</button>
-            <button className="btn btn-sm btn-danger" onClick={() => setDialog('delete')}><Icon name="trash" />Удалить</button>
+            <b>{t('Выбрано: {n}', { n: selected.length })}</b>
+            <button className="btn btn-sm" onClick={() => setDialog('env')}><Icon name="layers" />{t('Сменить окружение')}</button>
+            <button className="btn btn-sm btn-danger" onClick={() => setDialog('delete')}><Icon name="trash" />{t('Удалить')}</button>
           </div>
         )}
         <ErrorBox error={error} onRetry={reload} />
         {loading && !data ? <Spinner /> : items.length === 0 ? (
-          <Empty icon="server" title="Хосты не найдены">Измените условия поиска{editor ? ' или добавьте новый хост' : ''}.</Empty>
+          <Empty icon="server" title={t('Хосты не найдены')}>{editor ? t('Измените условия поиска или добавьте новый хост.') : t('Измените условия поиска.')}</Empty>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead><tr>
-                {editor && <th className="sel"><input type="checkbox" checked={allChecked} onChange={() => setSelected(allChecked ? [] : items.map((x) => x.id))} aria-label="Выбрать все" /></th>}
+                {editor && <th className="sel"><input type="checkbox" checked={allChecked} onChange={() => setSelected(allChecked ? [] : items.map((x) => x.id))} aria-label={t('Выбрать все')} /></th>}
                 {COLUMNS.map(([key, title]) => (
                   <th key={key} className="sortable" onClick={() => sortBy(key)}>
-                    {title}{filters.sort === key ? (filters.direction === 'asc' ? ' ↑' : ' ↓') : ''}
+                    {t(title)}{filters.sort === key ? (filters.direction === 'asc' ? ' ↑' : ' ↓') : ''}
                   </th>
                 ))}
-                <th>Ответственный</th>
+                <th>{t('Ответственный')}</th>
               </tr></thead>
               <tbody>
                 {items.map((h) => (
                   <tr key={h.id} className="clickable" onClick={() => navigate(`/hosts/${h.id}`)}>
                     {editor && <td className="sel" onClick={(e) => e.stopPropagation()}><input type="checkbox" checked={selected.includes(h.id)} onChange={() => toggle(h.id)} /></td>}
                     <td><b>{h.name}</b><div className="mono faint">{h.ip_address}</div></td>
-                    <td><StatusBadge status={h.status} />{!h.check_enabled && <div className="small faint">проверка выключена</div>}</td>
+                    <td><StatusBadge status={h.status} />{!h.check_enabled && <div className="small faint">{t('проверка выключена')}</div>}</td>
                     <td>{h.project_name}</td>
                     <td><EnvTag name={h.environment_name} /></td>
-                    <td className="small">{TYPE_TEXT[h.type]}</td>
-                    <td className="small nowrap">{h.cpu} vCPU · {h.ram_gb} ГБ · {h.storage_gb} ГБ</td>
+                    <td className="small">{t(TYPE_TEXT[h.type])}</td>
+                    <td className="small nowrap">{h.cpu} vCPU · {h.ram_gb} {t('ГБ')} · {h.storage_gb} {t('ГБ')}</td>
                     <td className="small nowrap">{fmtAgo(h.last_check_at)}<div className="faint">{fmtMs(h.last_response_ms)}</div></td>
-                    <td className="small">{h.responsible_name || <span className="faint">не назначен</span>}</td>
+                    <td className="small">{h.responsible_name || <span className="faint">{t('не назначен')}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -215,12 +215,12 @@ export default function Hosts() {
         )}
         <Pagination total={data?.total} limit={LIMIT} offset={filters.offset} onChange={(o) => setParam('offset', o)} />
       </div>
-      {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} onDone={(n) => { toast(`Импортировано хостов: ${n}`); reload() }} />}
+      {dialog === 'import' && <ImportDialog onClose={() => setDialog(null)} onDone={(n) => { toast(t('Импортировано хостов: {n}', { n })); reload() }} />}
       {dialog === 'env' && <BulkEnvDialog ids={selected} environments={envs.data || []} onClose={() => setDialog(null)} onDone={(m) => { toast(m); reload() }} />}
       {dialog === 'delete' && (
-        <ConfirmDialog title="Удаление хостов" onClose={() => setDialog(null)}
-          text={`Удалить выбранные хосты (${selected.length})? Вместе с ними будут удалены история проверок и инциденты. Действие необратимо.`}
-          onConfirm={async () => { const r = await api.post('/api/hosts/bulk/delete', { host_ids: selected }); toast(`Удалено хостов: ${r.deleted}`); reload() }} />
+        <ConfirmDialog title={t('Удаление хостов')} onClose={() => setDialog(null)}
+          text={t('Удалить выбранные хосты ({n})? Вместе с ними будут удалены история проверок и инциденты. Действие необратимо.', { n: selected.length })}
+          onConfirm={async () => { const r = await api.post('/api/hosts/bulk/delete', { host_ids: selected }); toast(t('Удалено хостов: {n}', { n: r.deleted })); reload() }} />
       )}
     </>
   )

@@ -1,8 +1,10 @@
 import asyncio
 import logging
+from datetime import datetime, timezone
 
 from asyncpg import Connection
 
+from app.core.config import get_settings
 from app.repositories import notifications_repo
 from app.services import mailer
 from app.services.common import rows_list
@@ -36,3 +38,14 @@ async def list_for_user(conn: Connection, user_id: int, only_unread: bool, limit
     items = rows_list(await notifications_repo.list_for_user(conn, user_id, only_unread, limit))
     unread = await notifications_repo.unread_count(conn, user_id)
     return {"items": items, "unread": unread}
+
+
+async def send_test(conn: Connection, user_id: int, email: str, full_name: str) -> dict:
+    """Создаёт тестовое уведомление в системе и отправляет копию на email пользователя."""
+    stamp = datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
+    message = f"Тестовое уведомление HostMonitor для {full_name} ({stamp})."
+    async with conn.transaction():
+        await notifications_repo.create_for_user(conn, user_id, "info", message)
+    schedule_email([email], "info", message)
+    via_smtp = get_settings().smtp_enabled and not mailer.is_stub_email(email)
+    return {"detail": "Тестовое уведомление отправлено", "email": email, "via_smtp": via_smtp}

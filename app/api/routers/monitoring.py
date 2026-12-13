@@ -96,3 +96,8 @@ async def mark_read(notification_id: int, user: CurrentUser = Depends(get_curren
 @router.post("/notifications/read-all")
 async def mark_all_read(user: CurrentUser = Depends(get_current_user), conn: Connection = Depends(get_conn)):
     return {"updated": await notifications_repo.mark_all_read(conn, user.id)}
+
+
+@router.post("/notifications/test")
+async def test_notification(user: CurrentUser = Depends(get_current_user), conn: Connection = Depends(get_conn)):
+    return await notification_service.send_test(conn, user.id, user.email, user.full_name)

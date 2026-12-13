@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { t } from '../i18n'
 
 const TEXTS = {
   401: ['Требуется вход', 'Сессия истекла или вы не вошли в систему. Войдите, чтобы продолжить работу.', '/signin', 'Войти'],
@@ -12,9 +13,9 @@ export function ErrorPage({ code = 404 }) {
     <div className="error-page">
       <div>
         <div className="code">{code}</div>
-        <h1>{title}</h1>
-        <p>{text}</p>
-        <Link className="btn btn-primary" to={link}>{label}</Link>
+        <h1>{t(title)}</h1>
+        <p>{t(text)}</p>
+        <Link className="btn btn-primary" to={link}>{t(label)}</Link>
       </div>
     </div>
   )

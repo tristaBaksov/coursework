@@ -6,12 +6,30 @@ import re
 import subprocess
 import time
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 import httpx
 
 IS_WINDOWS = platform.system().lower() == "windows"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PING_TIME_RE = re.compile(r"(?:time|время)\s*[=<]\s*([\d.,]+)\s*(?:ms|мс)", re.IGNORECASE)
+_LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_demo_probe_up: bool = True
+
+
+def demo_probe_is_up() -> bool:
+    return _demo_probe_up
+
+
+def set_demo_probe_up(up: bool) -> bool:
+    global _demo_probe_up
+    _demo_probe_up = bool(up)
+    return _demo_probe_up
+
+
+def _is_local_demo_probe(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.hostname in _LOCAL_HOSTS and parsed.path.rstrip("/") == "/demo/probe"
 
 
 @dataclass
@@ -93,6 +111,10 @@ def build_url(ip: str, port: int | None, url: str | None) -> str:
 
 async def http_probe(ip: str, port: int | None, url: str | None, timeout: int) -> ProbeResult:
     target = build_url(ip, port, url)
+    if _is_local_demo_probe(target):
+        if demo_probe_is_up():
+            return ProbeResult(True, 1.0)
+        return ProbeResult(False, 1.0, f"HTTP {target}: код ответа 503 (симуляция сбоя)")
     started = time.perf_counter()
     try:
         async with httpx.AsyncClient(timeout=timeout, follow_redirects=True, verify=False) as client:

@@ -139,3 +139,10 @@ async def name_exists(conn: Connection, project_id: int, name: str) -> bool:
     return await conn.fetchval(
         "SELECT EXISTS (SELECT 1 FROM hosts WHERE project_id = $1 AND lower(name) = lower($2))", project_id, name
     )
+
+
+async def demo_probe_host_ids(conn: Connection) -> list[int]:
+    rows = await conn.fetch(
+        "SELECT host_id FROM health_check_settings WHERE http_url LIKE '%/demo/probe'"
+    )
+    return [r["host_id"] for r in rows]

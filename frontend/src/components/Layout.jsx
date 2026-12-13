@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../hooks/useAuth'
+import { ROLE_TITLES, useAuth } from '../hooks/useAuth'
 import { useApi } from '../hooks/useApi'
+import { LangSwitch, t } from '../i18n'
 import Icon from './Icon'
 
 const MENU = [
@@ -37,12 +38,12 @@ function UserMenu() {
     <div className="dropdown" ref={ref}>
       <button className="user-chip" onClick={() => setOpen(!open)}>
         <span className="avatar">{initials}</span>
-        <span className="who"><b>{user.full_name}</b><br /><small>{user.role_title}</small></span>
+        <span className="who"><b>{user.full_name}</b><br /><small>{t(ROLE_TITLES[user.role]) || user.role_title}</small></span>
       </button>
       {open && (
         <div className="dropdown-menu">
-          <button onClick={() => { setOpen(false); navigate('/account') }}>Профиль и пароль</button>
-          <button onClick={async () => { await logout(); navigate('/start') }}>Выйти</button>
+          <button onClick={() => { setOpen(false); navigate('/account') }}>{t('Профиль и пароль')}</button>
+          <button onClick={async () => { await logout(); navigate('/start') }}>{t('Выйти')}</button>
         </div>
       )}
     </div>
@@ -66,27 +67,28 @@ export default function Layout() {
       <aside className={`sidebar ${menuOpen ? 'open' : ''}`}>
         <div className="brand">
           <div className="brand-logo"><Icon name="server" size={18} /></div>
-          <div>HostMonitor<small>учёт и контроль доступности</small></div>
+          <div>HostMonitor<small>{t('учёт и контроль доступности')}</small></div>
         </div>
         <nav className="nav">
           {visible.map((item, i) => item.section
-            ? <div key={i} className="nav-section">{item.section}</div>
+            ? <div key={i} className="nav-section">{t(item.section)}</div>
             : (
               <NavLink key={item.to} to={item.to} end={item.end}>
-                <Icon name={item.icon} />{item.label}
+                <Icon name={item.icon} />{t(item.label)}
                 {item.badge === 'incidents' && openIncidents > 0 && <span className="count">{openIncidents}</span>}
               </NavLink>
             ))}
         </nav>
-        <div className="sidebar-foot">Роль: {user.role_title}</div>
+        <div className="sidebar-foot">{t('Роль: {role}', { role: t(ROLE_TITLES[user.role]) || user.role_title })}</div>
       </aside>
       <div className="main">
         <header className="topbar">
-          <button className="btn btn-ghost btn-icon menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label="Меню">
+          <button className="btn btn-ghost btn-icon menu-toggle" onClick={() => setMenuOpen(!menuOpen)} aria-label={t('Меню')}>
             <Icon name="menu" />
           </button>
           <div className="spacer" />
-          <NavLink to="/notifications" className="btn btn-ghost btn-icon bell" aria-label="Уведомления" title="Уведомления">
+          <LangSwitch />
+          <NavLink to="/notifications" className="btn btn-ghost btn-icon bell" aria-label={t('Уведомления')} title={t('Уведомления')}>
             <Icon name="bell" />
             {unread.data?.unread > 0 && <span className="badge-count">{unread.data.unread > 99 ? '99+' : unread.data.unread}</span>}
           </NavLink>

@@ -5,10 +5,12 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.api.routers import auth, hosts, monitoring, projects, reports, requests, system, users
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
+from app.core.i18n import localize_json_responses
 from app.db.pool import close_pool, init_pool
 from app.scheduler import jobs
 
@@ -39,13 +41,15 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     redoc_url=None,
 )
+# локализация detail в JSON-ответах; добавляется раньше GZip, чтобы видеть несжатое тело
+app.add_middleware(BaseHTTPMiddleware, dispatch=localize_json_responses)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Authorization", "Content-Type", "X-API-Token"],
+    allow_headers=["Authorization", "Content-Type", "X-API-Token", "Accept-Language"],
 )
 
 

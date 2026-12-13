@@ -108,3 +108,27 @@ async def test_manual_incident_conflict(client, admin):
     host_id = await host_id_by_name(client, admin, "web-prod-02")  # уже есть открытый инцидент
     r = await client.post("/api/incidents", json={"host_id": host_id, "description": "Ручная регистрация"}, headers=admin)
     assert r.status_code == 409
+
+
+async def test_demo_probe_toggle_triggers_notifications(client, admin):
+    assert (await client.get("/demo/probe")).status_code == 200
+    assert (await client.get("/api/demo/probe", headers=admin)).json() == {"up": True}
+
+    down = await client.post("/api/demo/probe/toggle", params={"up": "false"}, headers=admin)
+    assert down.status_code == 200 and down.json()["up"] is False and down.json()["checked"] >= 1
+    assert any(r["event"] == "incident_opened" for r in down.json()["results"])
+    assert (await client.get("/demo/probe")).status_code == 503
+
+    up = await client.post("/api/demo/probe/toggle", params={"up": "true"}, headers=admin)
+    assert up.status_code == 200 and up.json()["up"] is True and up.json()["checked"] >= 1
+    assert any(r["event"] == "incident_closed" for r in up.json()["results"])
+    assert (await client.get("/demo/probe")).status_code == 200
+
+
+async def test_send_test_notification(client, admin):
+    before = (await client.get("/api/notifications", headers=admin)).json()["unread"]
+    r = await client.post("/api/notifications/test", headers=admin)
+    assert r.status_code == 200 and r.json()["email"] == "admin@hostmonitor.local"
+    after = (await client.get("/api/notifications", headers=admin)).json()
+    assert after["unread"] == before + 1
+    assert "Тестовое уведомление HostMonitor" in after["items"][0]["message"]

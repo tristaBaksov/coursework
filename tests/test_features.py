@@ -90,3 +90,45 @@ async def test_project_members_transaction(client, admin):
     after = (await client.get(f"/api/projects/{project['id']}", headers=admin)).json()
     assert len(after["members"]) == 2  # транзакция откатилась целиком
     assert (await client.delete(f"/api/projects/{project['id']}", headers=admin)).status_code == 200
+
+
+async def test_request_status_transitions(client, support):
+    req = (await client.post("/api/requests", headers=support,
+                             json={"author": "Отдел кадров", "description": "Заявка на доступ"})).json()
+    rid = req["id"]
+    assert (await client.post(f"/api/requests/{rid}/status", json={"status": "closed"}, headers=support)).status_code == 200
+    # closed — терминальный статус: повторное закрытие и отклонение запрещены
+    assert (await client.post(f"/api/requests/{rid}/status", json={"status": "closed"}, headers=support)).status_code == 409
+    assert (await client.post(f"/api/requests/{rid}/status", json={"status": "rejected"}, headers=support)).status_code == 409
+    # отклонить можно только новую заявку, закрыть — заявку с выпущенным токеном
+    req2 = (await client.post("/api/requests", headers=support,
+                              json={"author": "Бухгалтерия", "description": "Ещё одна заявка"})).json()
+    assert (await client.post(f"/api/requests/{req2['id']}/token", headers=support)).status_code == 201
+    assert (await client.post(f"/api/requests/{req2['id']}/status", json={"status": "rejected"}, headers=support)).status_code == 409
+    assert (await client.post(f"/api/requests/{req2['id']}/status", json={"status": "closed"}, headers=support)).status_code == 200
+
+
+async def test_reissue_revokes_previous_token(client, support, admin):
+    req = (await client.post("/api/requests", headers=support,
+                             json={"author": "Отдел продаж", "description": "Перевыпуск токена"})).json()
+    first = (await client.post(f"/api/requests/{req['id']}/token", headers=support)).json()
+    second = (await client.post(f"/api/requests/{req['id']}/token", headers=support)).json()
+    tokens = {t["id"]: t for t in (await client.get("/api/tokens", headers=admin)).json()}
+    assert tokens[first["id"]]["status"] == "revoked"
+    assert tokens[second["id"]]["status"] == "issued"
+    # отозванный токен нельзя направить администратору, новый — можно активировать
+    assert (await client.post(f"/api/tokens/{first['id']}/send", headers=support)).status_code == 409
+    assert (await client.post(f"/api/tokens/{second['id']}/send", headers=support)).status_code == 200
+    assert (await client.post(f"/api/tokens/{second['id']}/receive", headers=admin)).status_code == 200
+    assert (await client.get("/api/public/hosts", headers={"X-API-Token": second["token"]})).status_code == 200
+
+
+async def test_close_request_revokes_pending_token(client, support, admin):
+    req = (await client.post("/api/requests", headers=support,
+                             json={"author": "Склад", "description": "Закрытие заявки с токеном"})).json()
+    token = (await client.post(f"/api/requests/{req['id']}/token", headers=support)).json()
+    assert (await client.post(f"/api/requests/{req['id']}/status", json={"status": "closed"}, headers=support)).status_code == 200
+    tokens = {t["id"]: t for t in (await client.get("/api/tokens", headers=admin)).json()}
+    assert tokens[token["id"]]["status"] == "revoked"
+    assert (await client.post(f"/api/tokens/{token['id']}/send", headers=support)).status_code == 409
+    assert (await client.post(f"/api/tokens/{token['id']}/receive", headers=admin)).status_code == 409
